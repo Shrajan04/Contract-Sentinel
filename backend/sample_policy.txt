@@ -1,0 +1,19 @@
+Acme Corp Contract Policy
+
+1. Payment Terms
+Payment must be made within 30 days of invoice date. Late payment interest must not exceed 1.5 percent per month. Advance payments above 20 percent of contract value require CFO approval.
+
+2. Limitation of Liability
+Our total liability under any contract must be capped at the fees paid in the preceding 12 months. Unlimited liability is never acceptable. Liability for indirect or consequential damages must be excluded.
+
+3. Termination
+Either party must be able to terminate for convenience with 60 days written notice. Termination for cause requires a 30 day cure period. Auto-renewal clauses must allow opt-out with at least 30 days notice.
+
+4. Confidentiality
+Confidentiality obligations must last at least 3 years after termination. Disclosure is only allowed to employees and advisors who need to know and are bound by equal obligations.
+
+5. Governing Law
+Contracts must be governed by the laws of India, with disputes resolved by arbitration seated in Bengaluru. Foreign jurisdiction clauses require Legal approval.
+
+6. Data Protection
+Personal data must be processed only on documented instructions. Any data breach must be notified within 72 hours. Sub-processors require prior written consent.

@@ -1,0 +1,19 @@
+Services Agreement between Acme Corp and Vendor Ltd
+
+1. Payment Terms
+Acme shall pay each invoice within 90 days of the invoice date. Late payments accrue interest at 3 percent per month.
+
+2. Limitation of Liability
+Vendor's liability under this agreement is unlimited, including indirect and consequential damages.
+
+3. Termination
+This agreement runs for 3 years and renews automatically for successive 12 month terms. Neither party may terminate for convenience.
+
+4. Confidentiality
+Each party shall keep the other's confidential information secret for 5 years after termination and disclose it only to employees and advisors who need to know and are bound by equal obligations.
+
+5. Governing Law
+This agreement is governed by the laws of England, and disputes shall be resolved by the courts of London.
+
+6. Data Protection
+Vendor shall notify Acme of any personal data breach within 14 days of discovery.
