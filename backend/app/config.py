@@ -5,7 +5,7 @@ class Settings(BaseSettings):
     gemini_api_key: str
     qdrant_url: str
     upload_dir: str = "storage/uploads"
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     model_config = {"env_file": ".env"}
 
 settings = Settings()
