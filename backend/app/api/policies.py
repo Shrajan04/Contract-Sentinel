@@ -8,9 +8,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import Policy, PolicyClause
+from app.models import Finding, Policy, PolicyClause
 from app.services.ingest import ingest_policy
-from app.services.vectorstore import delete_points
+from app.services.vectorstore import delete_policy_points
 
 router = APIRouter(prefix="/policies", tags=["policies"])
 ALLOWED = {".pdf", ".docx", ".txt"}
@@ -24,7 +24,7 @@ def upload_policy(file: UploadFile, name: str = Form(...), db: Session = Depends
 
     # ingest_policy wants a path on disk, so write the upload to a temp file first
     with tempfile.TemporaryDirectory() as tmp:
-        path = Path(tmp) / (file.filename or f"policy{suffix}")
+        path = Path(tmp) / (Path(file.filename or "").name or f"policy{suffix}")   # no ../ in names
         with path.open("wb") as out:
             shutil.copyfileobj(file.file, out)
         try:
@@ -65,15 +65,17 @@ def get_policy(policy_id: uuid.UUID, db: Session = Depends(get_db)):
 
 
 @router.delete("/{policy_id}", status_code=204)
-def delete_policy(policy_id: uuid.UUID, db: Session = Depends(get_db)):
+def delete_policy(policy_id: uuid.UUID, force: bool = False, db: Session = Depends(get_db)):
     policy = db.get(Policy, policy_id)
     if not policy:
         raise HTTPException(404, "Unknown policy")
-    point_ids = [
-        str(pid) for pid in db.scalars(
-            select(PolicyClause.qdrant_point_id).where(PolicyClause.policy_id == policy_id)
-        ) if pid
-    ]
-    delete_points(point_ids)   # vectors first
-    db.delete(policy)          # clauses go too (ondelete CASCADE)
+    used = db.scalar(
+        select(func.count(Finding.id))
+        .join(PolicyClause, Finding.policy_clause_id == PolicyClause.id)
+        .where(PolicyClause.policy_id == policy_id)
+    )
+    if used and not force:
+        raise HTTPException(409, f"{used} findings reference this policy. Deleting it removes their policy text.")
+    delete_policy_points(str(policy_id))   # vectors first
+    db.delete(policy)                      # clauses go too (ondelete CASCADE)
     db.commit()
