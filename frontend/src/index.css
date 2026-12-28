@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+/* Colours live in CSS variables so one class switches the whole theme. */
+:root {
+  --bg: #f2f4ee; --sunk: #e5eae0; --ink: #17231d; --muted: #5f6b63; --rule: #d3dbcf;
+  --accent: #1b6b45; --accent-ink: #ffffff;
+  --nav: #10281e; --nav-ink: #e8f0e8; --nav-mute: #93a89b; --mint: #8fd3a6;
+  --crit: #7a1259; --high: #a12a2a; --med: #b4661a; --ins: #d3ecd5; --del: #f2d6cf;
+}
+.dark {
+  --bg: #14171a; --sunk: #1c2024; --ink: #e6ebe7; --muted: #98a39b; --rule: #2a3035;
+  --accent: #4fbf84; --accent-ink: #08170f;
+  --nav: #0b1a13; --nav-mute: #7f958a;
+  --crit: #f57ad0; --high: #ff8a78; --med: #e8a24e; --ins: #1e3a29; --del: #43231f;
+  color-scheme: dark;
+}
+
+/* Makes classes like bg-bg, text-ink, border-rule, bg-nav available. */
+@theme inline {
+  --color-bg: var(--bg); --color-sunk: var(--sunk); --color-ink: var(--ink);
+  --color-muted: var(--muted); --color-rule: var(--rule);
+  --color-accent: var(--accent); --color-accent-ink: var(--accent-ink);
+  --color-nav: var(--nav); --color-navink: var(--nav-ink); --color-navmute: var(--nav-mute);
+  --color-mint: var(--mint); --color-crit: var(--crit); --color-high: var(--high); --color-med: var(--med);
+  --color-ins: var(--ins); --color-del: var(--del);
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-serif: "IBM Plex Serif", Georgia, serif;
+  --font-disp: "Fraunces", Georgia, serif;
+}
+
+html, body, #root { height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+ins { background: var(--ins); text-decoration: none; padding: 0 2px; border-radius: 2px; }
+del { background: var(--del); padding: 0 2px; border-radius: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
