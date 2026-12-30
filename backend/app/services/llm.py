@@ -4,8 +4,11 @@ from pydantic import BaseModel
 
 from app.config import settings
 from app.models import Severity
+from app.services.rate_limit import RateLimiter
 
-client = genai.Client(api_key=settings.gemini_api_key)
+# timeout is in milliseconds. Without it a hung request never fails, so the fallback is never tried.
+client = genai.Client(api_key=settings.gemini_api_key, http_options=types.HttpOptions(timeout=120_000))
+limiter = RateLimiter(settings.llm_min_interval)   # shared by every model call
 
 
 class Assessment(BaseModel):
@@ -42,21 +45,22 @@ SAFETY = [
 ]
 
 
-def assess_clause(clause_text: str, policy_texts: list[str]) -> Assessment | None:
+def assess_clause(clause_text: str, policy_texts: list[str], model: str | None = None) -> Assessment | None:
     policies = "\n\n".join(f"[{i}] {t}" for i, t in enumerate(policy_texts, 1))
     contents = (
         f"<policy_excerpts>\n{policies}\n</policy_excerpts>\n\n"
         f"<contract_clause>\n{clause_text}\n</contract_clause>"
     )
+    limiter.wait()
     response = client.models.generate_content(
-        model=settings.gemini_model,
+        model=model or settings.gemini_model,   # use the override if given, else the main model
         contents=contents,
         config=types.GenerateContentConfig(
             system_instruction=SYSTEM_INSTRUCTION,
             response_mime_type="application/json",
             response_schema=Assessment,
             temperature=0,
-            max_output_tokens=2048,
+            max_output_tokens=8192,   # thinking tokens count against this limit too
             safety_settings=SAFETY,
         ),
     )
