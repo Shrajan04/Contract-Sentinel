@@ -30,12 +30,12 @@ with PostgresSaver.from_conn_string(PG_URL) as checkpointer:
         print("ISSUE:   ", f["issue"])
         print("REDLINE: ", f["suggested_redline"])
         choice = input("[a]pprove / [e]dit / [r]eject: ").strip().lower()
-        d = {"finding_id": f["finding_id"], "reviewer": "cli-user"}
+        d = {"clause_id": f["finding_id"], "reviewer": "cli-user"}
         if choice == "a":
             d["action"] = "approve"
         elif choice == "e":
             d["action"] = "edit"
-            d["final_redline"] = input("Your redline: ")
+            d["edited_text"] = input("Your redline: ")
         else:
             d["action"] = "reject"
         decisions.append(d)
