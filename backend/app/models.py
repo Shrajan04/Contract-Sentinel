@@ -65,10 +65,10 @@ class ContractClause(Base):
     id: Mapped[uuid.UUID] = uuid_pk()
     contract_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("contracts.id", ondelete="CASCADE"), index=True)
     position: Mapped[int] = mapped_column(Integer)
+    heading: Mapped[str | None] = mapped_column(String(500))   # NEW: short title, e.g. "Late Payment"
     text: Mapped[str] = mapped_column(Text)
     contract: Mapped[Contract] = relationship(back_populates="clauses")
     findings: Mapped[list["Finding"]] = relationship(back_populates="contract_clause", cascade="all, delete-orphan")
-
 
 class Finding(Base):
     """An AI-detected violation, plus the human decision (HITL)."""
