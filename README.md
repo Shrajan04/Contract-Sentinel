@@ -1,133 +1,166 @@
 # Contract Sentinel
 
-**AI-powered contract compliance review with human-in-the-loop redlining.**
+AI-assisted contract compliance review: it checks a contract clause by clause against your company's policies, flags violations and proposes redlines, and a human reviewer makes the final call.
 
-Contract Sentinel ingests your company's policy documents, analyzes incoming contracts clause by clause against those policies, flags risks, and proposes redlines. Nothing is finalized until a human reviewer approves, edits, or rejects each suggestion.
+[Report Bug](https://github.com/Shrajan04/Contract-Sentinel/issues) · [Request Feature](https://github.com/Shrajan04/Contract-Sentinel/issues)
 
----
+## Overview
 
-## Features
+You upload your policy documents, then a contract. A LangGraph agent splits the contract into clauses, retrieves the most relevant policy clauses from Qdrant, and asks Gemini whether each clause complies. The run then pauses until a reviewer approves, edits or rejects every finding.
 
-- **Policy ingestion**: upload policy PDFs/DOCX; they are split into clauses by heading, embedded, and indexed for semantic search.
-- **Contract analysis**: uploaded contracts are extracted (PyMuPDF / python-docx, with Gemini vision for scanned documents) and each clause is matched against the most relevant policy clauses.
-- **Agentic RAG workflow**: a LangGraph agent retrieves policy context, assesses compliance, and drafts redline suggestions.
-- **Human-in-the-loop review**: the graph pauses at an interrupt; reviewers approve, edit, or reject findings, then the run resumes from a persisted checkpoint.
-- **Guardrails (fail-closed)**: input guard, output guard, and a grounding verifier that rejects assessments not supported by retrieved policy text.
-- **Audit trail**: all metadata, findings, and reviewer decisions are stored in PostgreSQL.
-- **Review UI**: React dashboard with contract list, status tracking, findings review, and dark/light themes.
+![Architecture: the React UI calls FastAPI, which runs a LangGraph agent that extracts and splits the contract, assesses each clause using Qdrant and Gemini, pauses for human review, then finalizes. Records and checkpoints are stored in PostgreSQL.](docs/architecture.svg)
 
-## Architecture
+## Key Features
 
-```
-React + Vite UI
-      |  REST
-FastAPI  --- BackgroundTasks --> LangGraph agent
-  |                                 |-- extract -> match -> assess -> guardrails -> [INTERRUPT: human review] -> finalize
-  |                                 |-- Gemini (LLM + embeddings)
-  |                                 '-- PostgresSaver checkpointer
-  |-- PostgreSQL  (metadata, audit, checkpoints)
-  '-- Qdrant      (policy clause vectors)
-```
+- **Policy-grounded review:** each clause is compared with the three closest policy clauses, from all policies or one you select.
+- **Human-in-the-loop approval:** the agent pauses at an interrupt and resumes from a PostgreSQL checkpoint once the review is submitted.
+- **Guardrails:** clauses with prompt-injection phrases, or with no trustworthy model answer, are flagged for manual review. Findings the grounding check can't support are marked low confidence.
+- **Redline export:** download a completed review as a DOCX file.
+- **Audit trail:** findings and reviewer decisions are recorded in PostgreSQL.
+- **Web UI:** manage policies, start analyses, track status and review findings, in dark or light theme.
 
 ## Tech Stack
 
-| Layer | Technology |
-|---|---|
-| API | Python, FastAPI |
-| Orchestration | LangGraph (PostgresSaver checkpoints) |
-| LLM / Embeddings | Gemini API (`gemini-embedding-001`, 768 dims) |
-| Vector store | Qdrant (local) |
-| Database | PostgreSQL 16, SQLAlchemy, Alembic |
-| Document parsing | PyMuPDF, python-docx, Gemini vision (scans) |
-| Frontend | React, Vite |
-| Tooling | uv, Docker Compose |
-
-## Project Structure
-
-```
-contract-sentinel/
-├── backend/
-│   ├── app/
-│   │   ├── agent/        # LangGraph state, nodes, graph
-│   │   ├── guardrails/   # input_guard, output_guard, pipeline
-│   │   ├── routers/      # contracts, policies endpoints
-│   │   ├── services/     # extract, chunker, embeddings, vectorstore, ingest
-│   │   ├── config.py  db.py  models.py  llm.py  main.py
-│   ├── alembic/          # migrations
-│   ├── scripts/          # CLI helpers (ingest, run_analysis)
-│   └── pyproject.toml
-├── frontend/             # React + Vite review UI
-└── docker-compose.yml    # PostgreSQL + Qdrant
-```
+- **Frontend:** React, JavaScript, Vite, Tailwind CSS, TanStack Query, React Router
+- **Backend:** Python, FastAPI, SQLAlchemy, Alembic
+- **AI and orchestration:** LangGraph, Gemini API (assessment and embeddings)
+- **Database and storage:** PostgreSQL 16, Qdrant
+- **Tooling:** uv, Docker Compose, pytest
 
 ## Getting Started
 
 ### Prerequisites
 
-- Python 3.11+ and [uv](https://docs.astral.sh/uv/)
-- Node.js 20+
+- Python 3.11+
+- Node.js 20.19+ or 22.12+
 - Docker Desktop
+- Git
 - A Gemini API key
 
-### 1. Start infrastructure
+### Installation
+
+1. Clone the repository:
+
+   ```bash
+   git clone https://github.com/Shrajan04/Contract-Sentinel.git
+   cd Contract-Sentinel
+   ```
+
+2. Start PostgreSQL and Qdrant:
+
+   ```bash
+   docker compose up -d
+   ```
+
+   PostgreSQL listens on host port **5433**, to avoid clashing with a native install, and Qdrant on **6333**.
+
+3. Set up the backend:
+
+   ```bash
+   cd backend
+   python -m venv .venv
+   source .venv/bin/activate   # Windows: .venv\Scripts\activate
+   pip install -r requirements.txt
+   ```
+
+   If you use [uv](https://docs.astral.sh/uv/), run `uv sync` instead, then put `uv run` in front of the Python commands below.
+
+4. Configure the environment. In `backend/`, copy the template and add your Gemini API key:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   | Variable | Required | Purpose |
+   |---|---|---|
+   | `GEMINI_API_KEY` | Yes | Gemini API access |
+   | `DATABASE_URL` | Yes | PostgreSQL connection |
+   | `QDRANT_URL` | Yes | Qdrant connection |
+   | `GEMINI_MODEL` | No | Main model |
+   | `GEMINI_FALLBACK_MODEL` | No | Used when the main model fails |
+   | `ANALYSIS_WORKERS` | No | Clauses checked at the same time (default 3) |
+   | `LLM_MIN_INTERVAL` | No | Seconds between model calls (default 4.2) |
+
+5. Create the database tables:
+
+   ```bash
+   alembic upgrade head
+   ```
+
+6. Set up the frontend, starting from the repository root:
+
+   ```bash
+   cd frontend
+   npm install
+   ```
+
+   The UI calls `http://127.0.0.1:8000` by default. Set `VITE_API` in `frontend/.env` to change it.
+
+## Running the Application
+
+Start the backend from `backend/`:
 
 ```bash
-docker compose up -d
+uvicorn app.main:app --reload
 ```
 
-PostgreSQL is exposed on host port **5433** (to avoid clashing with a native install on 5432); Qdrant on 6333.
-
-### 2. Configure the backend
+Start the frontend from `frontend/`:
 
 ```bash
-cd backend
-uv sync
-cp .env.example .env   # then fill in the values below
-```
-
-```env
-DATABASE_URL=postgresql+psycopg://sentinel:<password>@localhost:5433/contract_sentinel
-QDRANT_URL=http://localhost:6333
-GEMINI_API_KEY=<your key>
-UPLOAD_DIR=./uploads
-```
-
-### 3. Migrate and run
-
-```bash
-uv run alembic upgrade head
-uv run uvicorn app.main:app --reload
-```
-
-API docs: http://localhost:8000/docs
-
-### 4. Run the frontend
-
-```bash
-cd frontend
-npm install
 npm run dev
 ```
 
+Open http://localhost:5173. Interactive API docs are at http://localhost:8000/docs.
+
 ## Usage
 
-1. **Upload a policy** (`POST /policies`): it is chunked by clause and indexed.
-2. **Upload a contract** (`POST /contracts`): analysis starts in the background.
-3. **Track status** (`GET /contracts/{id}`): moves through processing to awaiting review.
-4. **Review findings**: approve, edit, or reject each suggested redline in the UI (or via the resume endpoint).
-5. **Finalize**: the agent resumes from its checkpoint and records the outcome in the audit log.
+1. **Upload a policy.** Use the Policies page, or from `backend/`:
 
-## Safety and Compliance Design
+   ```bash
+   python ingest_policy.py sample_policy.txt "Sample Policy"
+   ```
 
-- **Fail-closed**: if a guardrail check errors or cannot verify grounding, the finding is withheld rather than shown.
-- **Grounded outputs**: every assessment must cite retrieved policy text, which a verifier checks.
-- **Human authority**: the system recommends; reviewers decide.
-- **Auditability**: decisions and checkpoints are persisted.
+2. **Upload a contract** (PDF, DOCX or TXT). Analysis runs in the background. `backend/sample_contract.txt` is there to try.
+3. **Review the findings.** Approve, edit or reject each one.
+4. **Export** the completed review as a DOCX redline.
+
+Scanned PDFs are not supported, as there is no OCR step.
+
+## Testing
+
+From `backend/` (the tests need `uv`):
+
+```bash
+uv run pytest
+```
+
+[`backend/eval/run_eval.py`](backend/eval/run_eval.py) runs the pipeline over a folder of contracts and reports findings, errors and timing. Precision and recall need hand-labelled expectations in `backend/eval/expected.json`.
+
+## Project Structure
+
+```
+Contract-Sentinel/
+├── backend/
+│   ├── app/
+│   │   ├── agent/        # LangGraph state, nodes and graph
+│   │   ├── api/          # contract and policy endpoints
+│   │   ├── guardrails/   # input guard, output guard, pipeline
+│   │   ├── services/     # extraction, chunking, embeddings, LLM, export
+│   │   └── main.py       # FastAPI app (with config.py, db.py, models.py)
+│   ├── alembic/          # database migrations
+│   ├── eval/             # evaluation runner
+│   ├── tests/            # pytest suite
+│   └── pyproject.toml
+├── frontend/             # React + Vite UI
+└── docker-compose.yml    # PostgreSQL and Qdrant
+```
 
 ## Roadmap
 
-- Per-analysis policy selection
-- Multi-user auth and roles
-- Export of approved redlines to DOCX
-- Evaluation suite for assessment quality
-
+- [x] Policy ingestion and clause-level analysis
+- [x] Human review UI
+- [x] Per-analysis policy selection
+- [x] DOCX redline export
+- [ ] Labelled evaluation set for precision and recall
+- [ ] User authentication and roles
+- [ ] Production deployment
